@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简单晶胞结构图 (正交投影 + 三维坐标系)</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #f0f4f8; color: #222; font-family: Arial, Helvetica, sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255,255,255,0.85);
+            padding: 10px 20px;
+            border-radius: 8px;
+            pointer-events: none;
+            user-select: none;
+            border: 1px solid #ccc;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            color: #1a2a3a;
+            z-index: 10;
+        }
+        #info h2 {
+            margin: 0 0 4px 0;
+            color: #1a3a5a;
+        }
+        #info p {
+            margin: 0;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        .note {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 14px;
+            color: #445566;
+            background: rgba(255,255,255,0.7);
+            padding: 6px 14px;
+            border-radius: 20px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #ddd;
+            box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+            z-index: 10;
+        }
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            font-size: 13px;
+            color: #667788;
+            background: rgba(255,255,255,0.6);
+            padding: 6px 14px;
+            border-radius: 20px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #ddd;
+            z-index: 10;
+        }
+        .highlight {
+            color: #2a7a2a;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h2>🧪 简单晶胞 (正交投影)</h2>
+        <p>角原子 · 面心原子 · <span class="highlight">体内原子 (0.25, 0.25, 0.25) 和 (0.75, 0.25, 0.25)</span> · <span style="color:#cc4444;">三维坐标系</span></p>
+    </div>
+    <div class="note">🖱️ 鼠标拖动旋转 · 滚轮缩放</div>
+    <div class="controls-hint">📐 正交投影 · 无透视变形</div>
+
+    <!-- 引入 Three.js 核心库和辅助库 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.126.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.126.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 初始化场景、相机和渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf0f4f8);
+
+        // --- 正交相机 ---
+        let frustumSize = 2.6;
+        let aspect = window.innerWidth / window.innerHeight;
+        let camera = new THREE.OrthographicCamera(
+            -frustumSize * aspect / 2,
+            frustumSize * aspect / 2,
+            frustumSize / 2,
+            -frustumSize / 2,
+            0.1,
+            100
+        );
+        camera.position.set(2.5, 2.0, 4.0);
+        camera.lookAt(0.5, 0.5, 0.5);
+
+        // WebGL渲染器
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = false;
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2渲染器
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- 控制器 ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.rotateSpeed = 1.0;
+        controls.zoomSpeed = 1.2;
+        controls.target.set(0.5, 0.5, 0.5);
+        controls.update();
+
+        // --- 光照 ---
+        const ambientLight = new THREE.AmbientLight(0x8899bb, 0.6);
+        scene.add(ambientLight);
+
+        const light1 = new THREE.DirectionalLight(0xffffff, 1.0);
+        light1.position.set(1, 2, 3);
+        scene.add(light1);
+
+        const light2 = new THREE.DirectionalLight(0xccddff, 0.7);
+        light2.position.set(-2, 1, -2);
+        scene.add(light2);
+
+        const light3 = new THREE.DirectionalLight(0xffffff, 0.4);
+        light3.position.set(-1, 0.5, -1);
+        scene.add(light3);
+
+        const pointLight = new THREE.PointLight(0x88aaff, 0.2);
+        pointLight.position.set(0.5, 0.5, 0.5);
+        scene.add(pointLight);
+
+        // --- 辅助网格 ---
+        const gridHelper = new THREE.GridHelper(2, 10, 0x8899bb, 0xccd8e4);
+        gridHelper.position.set(0.5, -0.1, 0.5);
+        scene.add(gridHelper);
+
+        // ============================================================
+        // 1. 晶胞框架
+        // ============================================================
+        function createUnitCell() {
+            const points = [
+                [0,0,0], [1,0,0], [1,0,1], [0,0,1],
+                [0,1,0], [1,1,0], [1,1,1], [0,1,1]
+            ];
+            const edges = [
+                [0,1], [1,2], [2,3], [3,0],
+                [4,5], [5,6], [6,7], [7,4],
+                [0,4], [1,5], [2,6], [3,7]
+            ];
+
+            const geometry = new THREE.BufferGeometry();
+            const vertices = [];
+            edges.forEach(edge => {
+                const p1 = points[edge[0]];
+                const p2 = points[edge[1]];
+                vertices.push(p1[0], p1[1], p1[2]);
+                vertices.push(p2[0], p2[1], p2[2]);
+            });
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+
+            const material = new THREE.LineBasicMaterial({ color: 0x2a4a6a, linewidth: 1 });
+            const lines = new THREE.LineSegments(geometry, material);
+            return lines;
+        }
+
+        const cellFrame = createUnitCell();
+        scene.add(cellFrame);
+
+        // ============================================================
+        // 2. 原子创建函数
+        // ============================================================
+        function createAtom(color, position, radius = 0.12, emissive = false, emissiveIntensity = 0.2) {
+            const geometry = new THREE.SphereGeometry(radius, 32, 24);
+            const material = new THREE.MeshStandardMaterial({
+                color: color,
+                roughness: 0.25,
+                metalness: 0.05,
+                emissive: emissive ? color : 0x000000,
+                emissiveIntensity: emissive ? emissiveIntensity : 0
+            });
+            const sphere = new THREE.Mesh(geometry, material);
+            sphere.position.set(position[0], position[1], position[2]);
+            return sphere;
+        }
+
+        // ============================================================
+        // 3. 添加原子
+        // ============================================================
+
+        // 3.1 角原子 (蓝色)
+        const cornerPositions = [
+            [0,0,0], [1,0,0], [0,1,0], [0,0,1],
+            [1,1,0], [1,0,1], [0,1,1], [1,1,1]
+        ];
+        cornerPositions.forEach(pos => {
+            const atom = createAtom(0x3a7bd5, pos, 0.13, false);
+            scene.add(atom);
+        });
+
+        // 3.2 面心原子 (暖红色半透明)
+        const facePositions = [
+            [0.5, 0.5, 0], [0.5, 0.5, 1],
+            [0.5, 0, 0.5], [0.5, 1, 0.5],
+            [0, 0.5, 0.5], [1, 0.5, 0.5]
+        ];
+        facePositions.forEach(pos => {
+            const geometry = new THREE.SphereGeometry(0.11, 28, 20);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0xe64a4a,
+                roughness: 0.3,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.8,
+                emissive: 0x661122,
+                emissiveIntensity: 0.1
+            });
+            const sphere = new THREE.Mesh(geometry, material);
+            sphere.position.set(pos[0], pos[1], pos[2]);
+            scene.add(sphere);
+        });
+
+        // 3.3 ★ 体内原子 (亮绿色) 更新位置: (0.25, 0.25, 0.25) 和 (0.75, 0.25, 0.25)
+        const innerAtomPositions = [
+            [0.25, 0.25, 0.25],
+            [0.75, 0.25, 0.25]
+        ];
+        innerAtomPositions.forEach((pos) => {
+            const atom = createAtom(0x2ecc71, pos, 0.14, true, 0.25);
+            scene.add(atom);
+        });
+
+        // ============================================================
+        // 4. ★★★ 三维直角坐标系 (带箭头、刻度、标签) ★★★
+        // ============================================================
+
+        /**
+         * 创建带箭头的坐标轴
+         * @param {string} axis  'x', 'y', 'z'
+         * @param {string} color  颜色
+         * @param {number} length 轴长度 (从原点延伸)
+         */
+        function createAxis(axis, color, length = 1.5) {
+            const origin = new THREE.Vector3(0, 0, 0);
+            let direction = new THREE.Vector3();
+            if (axis === 'x') direction.set(1, 0, 0);
+            else if (axis === 'y') direction.set(0, 1, 0);
+            else if (axis === 'z') direction.set(0, 0, 1);
+            
+            // 箭头辅助对象 (包含杆和锥头)
+            const arrowHelper = new THREE.ArrowHelper(direction, origin, length, color, 0.15, 0.08);
+            scene.add(arrowHelper);
+
+            // 添加轴上的刻度标记 (从0.2到1.0, 步长0.2)
+            const tickColor = color;
+            for (let t = 0.2; t <= 1.0; t += 0.2) {
+                const pos = new THREE.Vector3().copy(direction).multiplyScalar(t);
+                // 小刻度线: 使用细小的圆柱体或线
+                const tickLength = 0.04;
+                const tickGeo = new THREE.BufferGeometry();
+                let p1, p2;
+                if (axis === 'x') {
+                    p1 = [pos.x, pos.y - tickLength, pos.z];
+                    p2 = [pos.x, pos.y + tickLength, pos.z];
+                } else if (axis === 'y') {
+                    p1 = [pos.x - tickLength, pos.y, pos.z];
+                    p2 = [pos.x + tickLength, pos.y, pos.z];
+                } else { // z
+                    p1 = [pos.x, pos.y - tickLength, pos.z];
+                    p2 = [pos.x, pos.y + tickLength, pos.z];
+                }
+                const tickVertices = new Float32Array([
+                    p1[0], p1[1], p1[2],
+                    p2[0], p2[1], p2[2]
+                ]);
+                tickGeo.setAttribute('position', new THREE.BufferAttribute(tickVertices, 3));
+                const tickMat = new THREE.LineBasicMaterial({ color: tickColor, linewidth: 1 });
+                const tickLine = new THREE.LineSegments(tickGeo, tickMat);
+                scene.add(tickLine);
+
+                // 刻度数值标签 (使用CSS2DRenderer)
+                const val = t.toFixed(1);
+                const labelPos = new THREE.Vector3().copy(direction).multiplyScalar(t);
+                // 稍微偏移避免遮挡
+                const offset = new THREE.Vector3();
+                if (axis === 'x') offset.set(0, -0.12, 0);
+                else if (axis === 'y') offset.set(-0.12, 0, 0);
+                else offset.set(0, -0.12, 0);
+                labelPos.add(offset);
+
+                const div = document.createElement('div');
+                div.textContent = val;
+                div.style.color = '#333';
+                div.style.fontSize = '11px';
+                div.style.fontWeight = 'bold';
+                div.style.fontFamily = 'Arial, sans-serif';
+                div.style.textShadow = '0 0 4px rgba(255,255,255,0.9)';
+                div.style.background = 'rgba(255,255,255,0.7)';
+                div.style.padding = '0 4px';
+                div.style.borderRadius = '3px';
+                div.style.border = '1px solid rgba(200,200,200,0.5)';
+                const label = new CSS2DObject(div);
+                label.position.copy(labelPos);
+                scene.add(label);
+            }
+
+            // 轴标签 (X, Y, Z) 放在轴末端稍远一点
+            const labelPos = new THREE.Vector3().copy(direction).multiplyScalar(length + 0.2);
+            const div = document.createElement('div');
+            div.textContent = axis.toUpperCase();
+            div.style.color = color;
+            div.style.fontSize = '18px';
+            div.style.fontWeight = 'bold';
+            div.style.fontFamily = 'Arial, sans-serif';
+            div.style.textShadow = '0 0 8px rgba(255,255,255,0.9), 0 0 4px rgba(255,255,255,0.8)';
+            div.style.background = 'rgba(255,255,255,0.6)';
+            div.style.padding = '0 6px';
+            div.style.borderRadius = '6px';
+            div.style.border = '1px solid rgba(200,200,200,0.4)';
+            const label = new CSS2DObject(div);
+            label.position.copy(labelPos);
+            scene.add(label);
+        }
+
+        // 创建三个坐标轴 (从原点 (0,0,0) 延伸)
+        createAxis('x', '#cc4444', 1.6);
+        createAxis('y', '#44aa44', 1.6);
+        createAxis('z', '#4444cc', 1.6);
+
+        // 添加原点标签 "O"
+        const originDiv = document.createElement('div');
+        originDiv.textContent = 'O';
+        originDiv.style.color = '#222';
+        originDiv.style.fontSize = '16px';
+        originDiv.style.fontWeight = 'bold';
+        originDiv.style.fontFamily = 'Arial, sans-serif';
+        originDiv.style.textShadow = '0 0 8px rgba(255,255,255,0.9)';
+        originDiv.style.background = 'rgba(255,255,255,0.7)';
+        originDiv.style.padding = '0 6px';
+        originDiv.style.borderRadius = '4px';
+        originDiv.style.border = '1px solid rgba(200,200,200,0.4)';
+        const originLabel = new CSS2DObject(originDiv);
+        originLabel.position.set(-0.12, -0.12, -0.12);
+        scene.add(originLabel);
+
+        // 添加 "原点" 小标签
+        const originDiv2 = document.createElement('div');
+        originDiv2.textContent = '(0,0,0)';
+        originDiv2.style.color = '#555';
+        originDiv2.style.fontSize = '10px';
+        originDiv2.style.fontFamily = 'Arial, sans-serif';
+        originDiv2.style.background = 'rgba(255,255,255,0.5)';
+        originDiv2.style.padding = '0 4px';
+        originDiv2.style.borderRadius = '3px';
+        const originLabel2 = new CSS2DObject(originDiv2);
+        originLabel2.position.set(-0.12, -0.22, -0.12);
+        scene.add(originLabel2);
+
+        // ============================================================
+        // 5. 原子标签 (原有 + 新增)
+        // ============================================================
+        function createLabel(text, position, color = '#1a2a3a', fontSize = '14px', bg = 'rgba(255,255,255,0.75)') {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontFamily = 'Arial, sans-serif';
+            div.style.fontSize = fontSize;
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '0 0 4px rgba(255,255,255,0.6)';
+            div.style.background = bg;
+            div.style.padding = '2px 10px';
+            div.style.borderRadius = '12px';
+            div.style.border = '1px solid rgba(0,0,0,0.1)';
+            div.style.boxShadow = '0 1px 4px rgba(0,0,0,0.06)';
+            div.style.pointerEvents = 'none';
+            const label = new CSS2DObject(div);
+            label.position.set(position[0], position[1], position[2]);
+            return label;
+        }
+
+        scene.add(createLabel('角原子', [-0.15, -0.15, -0.15], '#1a3a6a', '12px'));
+        scene.add(createLabel('面心', [0.5, 0.5, 1.2], '#aa3333', '12px'));
+        // 更新体内原子标签位置，使其在原子正上方
+        scene.add(createLabel('体内①', [0.25, 0.35, 0.25], '#1a6a2a', '11px', 'rgba(255,255,255,0.8)'));
+        scene.add(createLabel('体内②', [0.75, 0.35, 0.25], '#1a6a2a', '11px', 'rgba(255,255,255,0.8)'));
+
+        // --- 背景星星 ---
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsCount = 300;
+        const starPositions = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount * 3; i += 3) {
+            starPositions[i] = (Math.random() - 0.5) * 40;
+            starPositions[i+1] = (Math.random() - 0.5) * 40;
+            starPositions[i+2] = (Math.random() - 0.5) * 40 - 10;
+        }
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starsMaterial = new THREE.PointsMaterial({
+            color: 0xccd8e4,
+            size: 0.06,
+            transparent: true,
+            opacity: 0.4
+        });
+        const stars = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(stars);
+
+        // --- 窗口自适应 ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            const newAspect = width / height;
+            
+            camera.left = -frustumSize * newAspect / 2;
+            camera.right = frustumSize * newAspect / 2;
+            camera.top = frustumSize / 2;
+            camera.bottom = -frustumSize / 2;
+            camera.updateProjectionMatrix();
+            
+            renderer.setSize(width, height);
+            labelRenderer.setSize(width, height);
+        }
+
+        // --- 动画循环 ---
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            stars.rotation.y += 0.0001;
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        animate();
+        console.log('三维晶胞已加载 (正交投影, 浅色背景, 带三维坐标系, 体内原子位于 (0.25,0.25,0.25) 和 (0.75,0.25,0.25))');
+    </script>
+</body>
+</html>
